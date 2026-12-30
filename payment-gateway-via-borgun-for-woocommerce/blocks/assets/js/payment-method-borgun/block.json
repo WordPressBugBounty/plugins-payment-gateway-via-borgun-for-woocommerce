@@ -1,0 +1,14 @@
+{
+  "$schema": "https://schemas.wp.org/trunk/block.json",
+  "apiVersion": 3,
+  "version": "1.0.0",
+  "name": "wc-payment-method-borgun",
+  "title": "Teya payment method",
+  "description": "WC payment block Teya payment method",
+  "example": {},
+  "supports": {
+    "html": false
+  },
+  "textdomain": "payment-gateway-via-borgun-for-woocommerce",
+  "viewScript": "file:../../../build/view.js"
+}

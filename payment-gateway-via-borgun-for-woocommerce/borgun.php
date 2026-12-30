@@ -3,18 +3,22 @@
   Plugin Name: Payment gateway via Teya SecurePay for WooCommerce
   Plugin URI: https://profiles.wordpress.org/tacticais/
   Description: Extends WooCommerce with a <a href="https://docs.borgun.is/hostedpayments/securepay/" target="_blank">Teya SecurePay</a> gateway.
-  Version: 1.3.41
+  Version: 1.3.44
   Author: Tactica
   Author URI: http://tactica.is
-  Text Domain: borgun_woocommerce
+  Text Domain: payment-gateway-via-borgun-for-woocommerce
   Domain Path: /languages
-  Requires at least: 4.4
+  Requires at least: 5.0
+  Requires PHP: 7.0
   WC requires at least: 3.2.3
   License: GNU General Public License v3.0
   License URI: https://www.gnu.org/licenses/gpl-3.0.html
  */
 
-define( 'BORGUN_VERSION', '1.3.41' );
+// Stop if this file is opened directly instead of loaded by WordPress.
+defined( 'ABSPATH' ) || exit;
+
+define( 'BORGUN_VERSION', '1.3.44' );
 define( 'BORGUN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'BORGUN_URL', plugin_dir_url( __FILE__ ) );
 
@@ -41,7 +45,7 @@ function borgun_woocommerce_init() {
 	require_once BORGUN_DIR . '/includes/class-wc-gateway-borgun.php';
 	add_filter( 'woocommerce_payment_gateways', 'borgun_woocommerce_gateway' );
 	function borgun_woocommerce_gateway( $methods ) {
-		$methods[] = 'WC_Gateway_Borgun';
+		$methods[] = 'Borgun_Woocommerce_Gateway';
 
 		return $methods;
 	}
@@ -64,12 +68,21 @@ function borgun_woocommerce_init() {
 }
 
 add_action( 'plugins_loaded', 'borgun_woocommerce_textdomain' );
+/**
+ * Load the plugin's translations.
+ *
+ * The text domain is the wordpress.org slug, payment-gateway-via-borgun-for-woocommerce, so
+ * translations from translate.wordpress.org load on their own. Before 1.3.44 it was
+ * borgun_woocommerce; a .mo file a store made under that name is still loaded, after any
+ * file under the new name, so those stores keep their wording.
+ *
+ * With WPML, the gateway's strings follow WPML's current language instead of the user locale.
+ */
 function borgun_woocommerce_textdomain(){
-	global $wp_version;
+	$domain = 'payment-gateway-via-borgun-for-woocommerce';
 
-	// Default languages directory for Saltpay.
-	$lang_dir = BORGUN_DIR . 'languages/';
-	$lang_dir = apply_filters( 'borgun_languages_directory', $lang_dir );
+	// The plugin's own languages/ folder; the filter lets a site point it elsewhere.
+	$lang_dir = apply_filters( 'borgun_languages_directory', BORGUN_DIR . 'languages/' );
 
 	// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 	$current_lang = apply_filters( 'wpml_current_language', NULL );
@@ -78,28 +91,24 @@ function borgun_woocommerce_textdomain(){
 		$languages = apply_filters( 'wpml_active_languages', NULL );
 		$locale = ( isset($languages[$current_lang]) && isset($languages[$current_lang]['default_locale']) ) ? $languages[$current_lang]['default_locale'] : '' ;
 	}else{
-		$locale = get_locale();
-		if ( $wp_version >= 4.7 ) {
-			$locale = get_user_locale();
+		$locale = get_user_locale();
+	}
+
+	// First match wins: wp-content/languages/plugins/ before the plugin's folder, the new
+	// name before the old one.
+	foreach ( array( $domain, 'borgun_woocommerce' ) as $file_prefix ) {
+		$mofile = sprintf( '%1$s-%2$s.mo', $file_prefix, $locale );
+		foreach ( array( WP_LANG_DIR . '/plugins/' . $mofile, $lang_dir . $mofile ) as $path ) {
+			if ( file_exists( $path ) ) {
+				load_textdomain( $domain, $path );
+				return;
+			}
 		}
 	}
 
-	$mofile = sprintf( '%1$s-%2$s.mo', 'borgun_woocommerce', $locale );
-
-	// Setup paths to current locale file.
-	$mofile_local  = $lang_dir . $mofile;
-	$mofile_global = WP_LANG_DIR . '/plugins/' . $mofile;
-
-	if ( file_exists( $mofile_global ) ) {
-		// Look in global /wp-content/languages/borgun/ folder.
-		load_textdomain( 'borgun_woocommerce', $mofile_global );
-	} elseif ( file_exists( $mofile_local ) ) {
-		// Look in local /wp-content/plugins/borgun/languages/ folder.
-		load_textdomain( 'borgun_woocommerce', $mofile_local );
-	} else {
-		// Load the default language files.
-		load_plugin_textdomain( 'borgun_woocommerce', false, $lang_dir );
-	}
+	// Nothing found here: WordPress loads the language pack from translate.wordpress.org
+	// itself, the first time a string is translated (load_plugin_textdomain() is no longer
+	// needed for a plugin whose text domain is its wordpress.org slug).
 }
 
 add_action( 'woocommerce_blocks_loaded', 'borgun_woocommerce_blocks_support' );
@@ -110,7 +119,7 @@ function borgun_woocommerce_blocks_support() {
 	add_action(
 		'woocommerce_blocks_payment_method_type_registration',
 		function( Automattic\WooCommerce\Blocks\Payments\PaymentMethodRegistry $payment_method_registry ) {
-			$payment_method_registry->register( new PaymentMethodBorgunRegistration );
+			$payment_method_registry->register( new Borgun_Woocommerce_Blocks_Registration );
 		}
 	);
   }

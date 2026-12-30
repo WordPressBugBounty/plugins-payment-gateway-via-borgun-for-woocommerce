@@ -14,7 +14,7 @@ msgstr ""
 "POT-Creation-Date: 2025-12-10 11:44+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: Loco https://localise.biz/\n"
-"X-Domain: borgun_woocommerce\n"
+"X-Domain: payment-gateway-via-borgun-for-woocommerce\n"
 "Language: \n"
 "Plural-Forms: nplurals=INTEGER; plural=EXPRESSION;"
 

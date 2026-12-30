@@ -1,5 +1,8 @@
 <?php
 
+// Stop if this file is opened directly instead of loaded by WordPress.
+defined( 'ABSPATH' ) || exit;
+
 /**
  * @property string testmode
  * @property string merchantid
@@ -11,10 +14,18 @@
  * @property string errorurl
  * @property string notification_email
  */
-class WC_Gateway_Borgun extends WC_Payment_Gateway {
+// Named with the plugin's own prefix (borgun_woocommerce_, as the functions in borgun.php).
+// WC_Gateway_Borgun, the name before 1.3.44, stays available through class_alias() at the
+// end of this file. The webhook URL is still /wc-api/WC_Gateway_Borgun/: see api_request_url().
+class Borgun_Woocommerce_Gateway extends WC_Payment_Gateway {
 
 	const BORGUN_ENDPOINT_SANDBOX = 'https://test.borgun.is/securepay/';
 	const BORGUN_ENDPOINT_LIVE = 'https://securepay.borgun.is/securepay/';
+
+	/**
+	 * Secret key of Teya's public test merchant, the default in the settings form.
+	 */
+	const PUBLIC_TEST_KEY = '99887766';
 
 	/**
 	 * Logger instance
@@ -132,8 +143,8 @@ class WC_Gateway_Borgun extends WC_Payment_Gateway {
 		$this->id                 = 'borgun';
 		$this->icon               = BORGUN_URL . '/teya.png';
 		$this->has_fields         = false;
-		$this->method_title       =  __('Teya', 'borgun_woocommerce');
-		$this->method_description = __('Teya Secure Payment Page enables merchants to sell products securely on the web with minimal integration effort', 'borgun_woocommerce');
+		$this->method_title       =  __('Teya', 'payment-gateway-via-borgun-for-woocommerce');
+		$this->method_description = __('Teya Secure Payment Page enables merchants to sell products securely on the web with minimal integration effort', 'payment-gateway-via-borgun-for-woocommerce');
 
 		// What methods do support plugin
 		$this->supports = array(
@@ -154,8 +165,8 @@ class WC_Gateway_Borgun extends WC_Payment_Gateway {
 		$this->paymentgatewayid   = $this->get_option( 'paymentgatewayid' );
 		$this->secretkey          = $this->get_option( 'secretkey' );
 		$this->langpaymentpage    = $this->get_option( 'langpaymentpage' );
-		$this->receipttext 		  = $this->get_option( 'receipttext', __('Thank you - your order is now pending payment. We are now redirecting you to Teya to make payment.', 'borgun_woocommerce') );
-		$this->redirecttext 	  = $this->get_option( 'redirecttext',  __('Thank you for your order. We are now redirecting you to Teya to make payment.', 'borgun_woocommerce') );
+		$this->receipttext 		  = $this->get_option( 'receipttext', __('Thank you - your order is now pending payment. We are now redirecting you to Teya to make payment.', 'payment-gateway-via-borgun-for-woocommerce') );
+		$this->redirecttext 	  = $this->get_option( 'redirecttext',  __('Thank you for your order. We are now redirecting you to Teya to make payment.', 'payment-gateway-via-borgun-for-woocommerce') );
 		$this->skipreceiptpage    = 'yes' === $this->get_option( 'skipreceiptpage', 'no' );
 		$this->successurl         = $this->get_option( 'successurl' );
 		$this->cancelurl          = $this->get_option( 'cancelurl' );
@@ -195,12 +206,12 @@ class WC_Gateway_Borgun extends WC_Payment_Gateway {
 
 	public function admin_options() {
 		?>
-		<h3> <?php esc_html_e( 'Teya', 'borgun_woocommerce' ); ?></h3>
-		<p> <?php esc_html_e( 'Pay with your credit card via Teya.', 'borgun_woocommerce' ); ?></p>
+		<h3> <?php esc_html_e( 'Teya', 'payment-gateway-via-borgun-for-woocommerce' ); ?></h3>
+		<p> <?php esc_html_e( 'Pay with your credit card via Teya.', 'payment-gateway-via-borgun-for-woocommerce' ); ?></p>
 		<?php if ( $this->is_valid_for_use() ) : ?>
 			<table class="form-table"><?php $this->generate_settings_html(); ?></table>
 		<?php else : ?>
-			<div class="inline error"><p><strong><?php esc_html_e( 'Gateway Disabled:', 'borgun_woocommerce' ); ?></strong> <?php esc_html_e( 'Current Store currency is not supported by Teya SecurePay. Allowed values are GBP, USD, EUR, DKK, NOK, SEK, CHF, CAD, HUF, BHD, AUD, RUB, PLN, RON, HRK, CZK and ISK.', 'borgun_woocommerce' ); ?></p></div>
+			<div class="inline error"><p><strong><?php esc_html_e( 'Gateway Disabled:', 'payment-gateway-via-borgun-for-woocommerce' ); ?></strong> <?php esc_html_e( 'Current Store currency is not supported by Teya SecurePay. Allowed values are GBP, USD, EUR, DKK, NOK, SEK, CHF, CAD, HUF, BHD, AUD, RUB, PLN, RON, HRK, CZK and ISK.', 'payment-gateway-via-borgun-for-woocommerce' ); ?></p></div>
 			<?php
 		endif;
 	}
@@ -237,133 +248,133 @@ class WC_Gateway_Borgun extends WC_Payment_Gateway {
 	function init_form_fields() {
 		$this->form_fields = array(
 			'enabled'            => array(
-				'title'       => __( 'Enable/Disable', 'borgun_woocommerce' ),
-				'label'       => __( 'Enable Teya', 'borgun_woocommerce' ),
+				'title'       => __( 'Enable/Disable', 'payment-gateway-via-borgun-for-woocommerce' ),
+				'label'       => __( 'Enable Teya', 'payment-gateway-via-borgun-for-woocommerce' ),
 				'type'        => 'checkbox',
 				'description' => '',
 				'default'     => 'no'
 			),
 			'title'              => array(
-				'title'       =>  __( 'Title', 'borgun_woocommerce' ),
+				'title'       =>  __( 'Title', 'payment-gateway-via-borgun-for-woocommerce' ),
 				'type'        => 'text',
-				'description' =>  __( 'This controls the title which the user sees during checkout.', 'borgun_woocommerce' ),
-				'default'     =>  __( 'Teya', 'borgun_woocommerce' )
+				'description' =>  __( 'This controls the title which the user sees during checkout.', 'payment-gateway-via-borgun-for-woocommerce' ),
+				'default'     =>  __( 'Teya', 'payment-gateway-via-borgun-for-woocommerce' )
 			),
 			'description'        => array(
-				'title'       => __( 'Description', 'borgun_woocommerce' ),
+				'title'       => __( 'Description', 'payment-gateway-via-borgun-for-woocommerce' ),
 				'type'        => 'textarea',
-				'description' => __( 'This controls the description which the user sees during checkout.', 'borgun_woocommerce' ),
-				'default'     => __( 'Pay with your credit card via Teya.', 'borgun_woocommerce' )
+				'description' => __( 'This controls the description which the user sees during checkout.', 'payment-gateway-via-borgun-for-woocommerce' ),
+				'default'     => __( 'Pay with your credit card via Teya.', 'payment-gateway-via-borgun-for-woocommerce' )
 			),
 			'testmode'           => array(
-				'title'       => __( 'Teya Test Mode', 'borgun_woocommerce' ),
-				'label'       => __( 'Enable Test Mode', 'borgun_woocommerce' ),
+				'title'       => __( 'Teya Test Mode', 'payment-gateway-via-borgun-for-woocommerce' ),
+				'label'       => __( 'Enable Test Mode', 'payment-gateway-via-borgun-for-woocommerce' ),
 				'type'        => 'checkbox',
-				'description' => __( 'Place the payment gateway in development mode.', 'borgun_woocommerce' ),
+				'description' => __( 'Place the payment gateway in development mode.', 'payment-gateway-via-borgun-for-woocommerce' ),
 				'default'     => 'no'
 			),
 			'paymentgatewayid'   => array(
-				'title'       => __( 'Payment Gateway ID', 'borgun_woocommerce' ),
+				'title'       => __( 'Payment Gateway ID', 'payment-gateway-via-borgun-for-woocommerce' ),
 				'type'        => 'text',
-				'description' => __( 'This is the Payment Gateway ID supplied by Teya.', 'borgun_woocommerce' ),
+				'description' => __( 'This is the Payment Gateway ID supplied by Teya.', 'payment-gateway-via-borgun-for-woocommerce' ),
 				'default'     => '16'
 			),
 			'merchantid'         => array(
-				'title'       => __( 'Merchant ID', 'borgun_woocommerce' ),
+				'title'       => __( 'Merchant ID', 'payment-gateway-via-borgun-for-woocommerce' ),
 				'type'        => 'text',
-				'description' =>  __( 'This is the ID supplied by Teya.', 'borgun_woocommerce' ),
+				'description' =>  __( 'This is the ID supplied by Teya.', 'payment-gateway-via-borgun-for-woocommerce' ),
 				'default'     => '9275444'
 			),
 			'secretkey'          => array(
-				'title'       => __( 'Secret Key', 'borgun_woocommerce' ),
+				'title'       => __( 'Secret Key', 'payment-gateway-via-borgun-for-woocommerce' ),
 				'type'        => 'text',
-				'description' => __( 'This is the Secret Key supplied by Teya.', 'borgun_woocommerce' ),
-				'default'     => '99887766'
+				'description' => __( 'This is the Secret Key supplied by Teya.', 'payment-gateway-via-borgun-for-woocommerce' ),
+				'default'     => self::PUBLIC_TEST_KEY
 			),
 			'notification_email' => array(
-				'title'       => __( 'Notification Email', 'borgun_woocommerce' ),
+				'title'       => __( 'Notification Email', 'payment-gateway-via-borgun-for-woocommerce' ),
 				'type'        => 'text',
-				'description' => __( 'This is the email Teya will send payment receipts to.', 'borgun_woocommerce' ),
+				'description' => __( 'This is the email Teya will send payment receipts to.', 'payment-gateway-via-borgun-for-woocommerce' ),
 				'default'     => get_option( 'admin_email' )
 			),
 			'langpaymentpage'    => array(
-				'title'       => __( 'Language of Payment Page', 'borgun_woocommerce' ),
+				'title'       => __( 'Language of Payment Page', 'payment-gateway-via-borgun-for-woocommerce' ),
 				'type'        => 'select',
-				'description' => __('Select which language to show on Payment Page.', 'borgun_woocommerce' ),
+				'description' => __('Select which language to show on Payment Page.', 'payment-gateway-via-borgun-for-woocommerce' ),
 				'default'     => 'en',
 				'options'     => array(
-					'is' => __('Icelandic', 'borgun_woocommerce' ),
-					'en' => __('English', 'borgun_woocommerce' ),
-					'de' => __('German', 'borgun_woocommerce' ),
-					'fr' => __('French', 'borgun_woocommerce' ),
-					'ru' => __('Russian', 'borgun_woocommerce' ),
-					'es' => __('Spanish', 'borgun_woocommerce' ),
-					'it' => __('Italian', 'borgun_woocommerce' ),
-					'pt' => __('Portugese', 'borgun_woocommerce' ),
-					'si' => __('Slovenian', 'borgun_woocommerce' ),
-					'hu' => __('Hungarian', 'borgun_woocommerce' ),
-					'se' => __('Swedish', 'borgun_woocommerce' ),
-					'nl' => __('Dutch', 'borgun_woocommerce' ),
-					'pl' => __('Polish', 'borgun_woocommerce' ),
-					'no' => __('Norwegian', 'borgun_woocommerce' ),
-					'cz' => __('Czech', 'borgun_woocommerce' ),
-					'sk' => __('Slovak', 'borgun_woocommerce' ),
-					'hr' => __('Hrvatski', 'borgun_woocommerce' ),
-					'ro' => __('Romanian', 'borgun_woocommerce' ),
-					'dk' => __('Danish', 'borgun_woocommerce' ),
-					'fi' => __('Finnish', 'borgun_woocommerce' ),
-					'fo' => __('Faroese', 'borgun_woocommerce' ),
-					'sr' => __('Serbian', 'borgun_woocommerce' ),
-					'bg' => __('Bulgarian', 'borgun_woocommerce' ),
-					'lt' => __('Lithuanian', 'borgun_woocommerce' ),
+					'is' => __('Icelandic', 'payment-gateway-via-borgun-for-woocommerce' ),
+					'en' => __('English', 'payment-gateway-via-borgun-for-woocommerce' ),
+					'de' => __('German', 'payment-gateway-via-borgun-for-woocommerce' ),
+					'fr' => __('French', 'payment-gateway-via-borgun-for-woocommerce' ),
+					'ru' => __('Russian', 'payment-gateway-via-borgun-for-woocommerce' ),
+					'es' => __('Spanish', 'payment-gateway-via-borgun-for-woocommerce' ),
+					'it' => __('Italian', 'payment-gateway-via-borgun-for-woocommerce' ),
+					'pt' => __('Portugese', 'payment-gateway-via-borgun-for-woocommerce' ),
+					'si' => __('Slovenian', 'payment-gateway-via-borgun-for-woocommerce' ),
+					'hu' => __('Hungarian', 'payment-gateway-via-borgun-for-woocommerce' ),
+					'se' => __('Swedish', 'payment-gateway-via-borgun-for-woocommerce' ),
+					'nl' => __('Dutch', 'payment-gateway-via-borgun-for-woocommerce' ),
+					'pl' => __('Polish', 'payment-gateway-via-borgun-for-woocommerce' ),
+					'no' => __('Norwegian', 'payment-gateway-via-borgun-for-woocommerce' ),
+					'cz' => __('Czech', 'payment-gateway-via-borgun-for-woocommerce' ),
+					'sk' => __('Slovak', 'payment-gateway-via-borgun-for-woocommerce' ),
+					'hr' => __('Hrvatski', 'payment-gateway-via-borgun-for-woocommerce' ),
+					'ro' => __('Romanian', 'payment-gateway-via-borgun-for-woocommerce' ),
+					'dk' => __('Danish', 'payment-gateway-via-borgun-for-woocommerce' ),
+					'fi' => __('Finnish', 'payment-gateway-via-borgun-for-woocommerce' ),
+					'fo' => __('Faroese', 'payment-gateway-via-borgun-for-woocommerce' ),
+					'sr' => __('Serbian', 'payment-gateway-via-borgun-for-woocommerce' ),
+					'bg' => __('Bulgarian', 'payment-gateway-via-borgun-for-woocommerce' ),
+					'lt' => __('Lithuanian', 'payment-gateway-via-borgun-for-woocommerce' ),
 				)
 			),
 			'receipttext'     	=> array(
-				'title'       =>  __('Receipt text', 'borgun_woocommerce'),
+				'title'       =>  __('Receipt text', 'payment-gateway-via-borgun-for-woocommerce'),
 				'type'        => 'textarea',
-				'description' =>  __('Buyer will see this text after woocommerce order create.', 'borgun_woocommerce'),
-				'default'     =>  __('Thank you - your order is now pending payment. We are now redirecting you to Teya to make payment.', 'borgun_woocommerce'),
+				'description' =>  __('Buyer will see this text after woocommerce order create.', 'payment-gateway-via-borgun-for-woocommerce'),
+				'default'     =>  __('Thank you - your order is now pending payment. We are now redirecting you to Teya to make payment.', 'payment-gateway-via-borgun-for-woocommerce'),
 			),
 			'redirecttext'     	=> array(
-				'title'       =>  __('Redirect text', 'borgun_woocommerce'),
+				'title'       =>  __('Redirect text', 'payment-gateway-via-borgun-for-woocommerce'),
 				'type'        => 'textarea',
-				'description' => __('Buyer will see this text before redirecting to Teya', 'borgun_woocommerce'),
-				'default'     => __('Thank you for your order. We are now redirecting you to Teya to make payment.', 'borgun_woocommerce'),
+				'description' => __('Buyer will see this text before redirecting to Teya', 'payment-gateway-via-borgun-for-woocommerce'),
+				'default'     => __('Thank you for your order. We are now redirecting you to Teya to make payment.', 'payment-gateway-via-borgun-for-woocommerce'),
 			),
 			'skipreceiptpage'=> array(
-				'title'       =>  __('Skip Teya receipt page', 'borgun_woocommerce'),
+				'title'       =>  __('Skip Teya receipt page', 'payment-gateway-via-borgun-for-woocommerce'),
 				'type'        => 'checkbox',
-				'description' => __('If checked Teya receipt page is not displayed and the buyer is redirected to the Success Page URL upon successful payment.', 'borgun_woocommerce'),
+				'description' => __('If checked Teya receipt page is not displayed and the buyer is redirected to the Success Page URL upon successful payment.', 'payment-gateway-via-borgun-for-woocommerce'),
 				'default'     => 'yes'
 			),
 			'successurl'         => array(
-				'title'       =>  __('Success Page URL', 'borgun_woocommerce' ),
+				'title'       =>  __('Success Page URL', 'payment-gateway-via-borgun-for-woocommerce' ),
 				'type'        => 'text',
-				'description' =>  __('Buyer will be sent to this page after a successful payment.', 'borgun_woocommerce' ),
+				'description' =>  __('Buyer will be sent to this page after a successful payment.', 'payment-gateway-via-borgun-for-woocommerce' ),
 				'default'     => ''
 			),
 			'cancelurl'          => array(
-				'title'       =>  __('Cancel Page URL', 'borgun_woocommerce' ),
+				'title'       =>  __('Cancel Page URL', 'payment-gateway-via-borgun-for-woocommerce' ),
 				'type'        => 'text',
-				'description' =>  __('Buyer will be sent to this page if he pushes the cancel button instead of finalizing the payment.', 'borgun_woocommerce' ),
+				'description' =>  __('Buyer will be sent to this page if he pushes the cancel button instead of finalizing the payment.', 'payment-gateway-via-borgun-for-woocommerce' ),
 				'default'     => ''
 			),
 			'errorurl'           => array(
-				'title'       =>  __('Error Page URL', 'borgun_woocommerce' ),
+				'title'       =>  __('Error Page URL', 'payment-gateway-via-borgun-for-woocommerce' ),
 				'type'        => 'text',
-				'description' =>  __('Buyer will be sent to this page if an unexpected error occurs.', 'borgun_woocommerce' ),
+				'description' =>  __('Buyer will be sent to this page if an unexpected error occurs.', 'payment-gateway-via-borgun-for-woocommerce' ),
 				'default'     => ''
 			),
 			'TotalLineItem' => array(
-				'title'       => __('Order line items grouping', 'borgun_woocommerce'),
-				'label'       => __('Send order as 1 line item', 'borgun_woocommerce'),
+				'title'       => __('Order line items grouping', 'payment-gateway-via-borgun-for-woocommerce'),
+				'label'       => __('Send order as 1 line item', 'payment-gateway-via-borgun-for-woocommerce'),
 				'type'        => 'checkbox',
-				'description' => __('You can uncheck this if you don\'t use discounts and have integer quantities.', 'borgun_woocommerce'),
+				'description' => __('You can uncheck this if you don\'t use discounts and have integer quantities.', 'payment-gateway-via-borgun-for-woocommerce'),
 				'default'     => 'yes'
 			),
 			'debug' => array(
-				'title'       => __( 'Debug', 'borgun_woocommerce' ),
-				'label'       => __( 'Enable Debug Mode', 'borgun_woocommerce' ),
+				'title'       => __( 'Debug', 'payment-gateway-via-borgun-for-woocommerce' ),
+				'label'       => __( 'Enable Debug Mode', 'payment-gateway-via-borgun-for-woocommerce' ),
 				'type'        => 'checkbox',
 				'default'     => 'no',
 				'desc_tip'    => true
@@ -377,7 +388,7 @@ class WC_Gateway_Borgun extends WC_Payment_Gateway {
 	 * @return string
 	 */
 	public function get_icon() {
-		$icon_html = '<img class="wc-borgun-payment-gateway-checkout-logo" src="' . $this->icon . '" alt="' . esc_html( $this->get_method_title() ) . '" />';
+		$icon_html = '<img class="wc-borgun-payment-gateway-checkout-logo" src="' . esc_url( $this->icon ) . '" alt="' . esc_attr( $this->get_method_title() ) . '" />';
 		return apply_filters( 'borgun_gateway_icon', $icon_html, $this->id );
 	}
 
@@ -401,10 +412,10 @@ class WC_Gateway_Borgun extends WC_Payment_Gateway {
 		$message          = implode( '|', $hash );
 
 		$CheckHashMessage = trim( $message );
-		if (extension_loaded('mbstring')) {
-			$CheckHashMessage = mb_convert_encoding($CheckHashMessage, 'UTF-8');
-		}else{
-			$CheckHashMessage = utf8_encode($CheckHashMessage);
+		// The message is UTF-8 already. utf8_encode(), the old fallback without mbstring,
+		// is deprecated since PHP 8.2 and would have double-encoded any non-ASCII byte.
+		if ( function_exists( 'mb_convert_encoding' ) ) {
+			$CheckHashMessage = mb_convert_encoding( $CheckHashMessage, 'UTF-8' );
 		}
 		$Checkhash = hash_hmac( 'sha256', $CheckHashMessage, $this->secretkey );
 
@@ -429,10 +440,10 @@ class WC_Gateway_Borgun extends WC_Payment_Gateway {
 		$message          = implode( '|', $hash );
 		$CheckHashMessage = trim( $message );
 
-		if (extension_loaded('mbstring')) {
-			$CheckHashMessage = mb_convert_encoding($CheckHashMessage, 'UTF-8');
-		}else{
-			$CheckHashMessage = utf8_encode($CheckHashMessage);
+		// The message is UTF-8 already. utf8_encode(), the old fallback without mbstring,
+		// is deprecated since PHP 8.2 and would have double-encoded any non-ASCII byte.
+		if ( function_exists( 'mb_convert_encoding' ) ) {
+			$CheckHashMessage = mb_convert_encoding( $CheckHashMessage, 'UTF-8' );
 		}
 		$Checkhash = hash_hmac( 'sha256', $CheckHashMessage, $this->secretkey );
 
@@ -452,10 +463,10 @@ class WC_Gateway_Borgun extends WC_Payment_Gateway {
 		$hash = apply_filters( 'borgun_'.$this->id.'_check_order_refund_hash', $hash, $order );
 		$message          = implode( '|', $hash );
 		$CheckHashMessage = trim( $message );
-		if (extension_loaded('mbstring')) {
-			$CheckHashMessage = mb_convert_encoding($CheckHashMessage, 'UTF-8');
-		}else{
-			$CheckHashMessage = utf8_encode($CheckHashMessage);
+		// The message is UTF-8 already. utf8_encode(), the old fallback without mbstring,
+		// is deprecated since PHP 8.2 and would have double-encoded any non-ASCII byte.
+		if ( function_exists( 'mb_convert_encoding' ) ) {
+			$CheckHashMessage = mb_convert_encoding( $CheckHashMessage, 'UTF-8' );
 		}
 		$Checkhash = hash_hmac( 'sha256', $CheckHashMessage, $this->secretkey );
 
@@ -549,14 +560,14 @@ class WC_Gateway_Borgun extends WC_Payment_Gateway {
 					$shipping_total = $order->get_shipping_total();
 					if( $include_tax ) $shipping_total += $order->get_shipping_tax();
 					$shipping_total = $this->round( $shipping_total, $order );
-					$borgun_args[ 'itemdescription_' . $item_loop ] = sprintf( /* translators: %s: Shipping */ __('Shipping (%s)', 'borgun_woocommerce' ), $order->get_shipping_method() );
+					$borgun_args[ 'itemdescription_' . $item_loop ] = sprintf( /* translators: %s: Shipping */ __('Shipping (%s)', 'payment-gateway-via-borgun-for-woocommerce' ), $order->get_shipping_method() );
 					$borgun_args[ 'itemcount_' . $item_loop ]       = 1;
 					$borgun_args[ 'itemunitamount_' . $item_loop ]  = number_format( $shipping_total, $decimals, '.', '' );
 					$borgun_args[ 'itemamount_' . $item_loop ]      = number_format( $shipping_total, $decimals, '.', '' );
 					$item_loop ++;
 				}
 				if (!$include_tax && $order->get_total_tax() > 0){
-					$borgun_args[ 'itemdescription_' . $item_loop ] = __('Taxes', 'borgun_woocommerce' );
+					$borgun_args[ 'itemdescription_' . $item_loop ] = __('Taxes', 'payment-gateway-via-borgun-for-woocommerce' );
 					$borgun_args[ 'itemcount_' . $item_loop ]       = 1;
 					$borgun_args[ 'itemunitamount_' . $item_loop ]  = number_format( $order->get_total_tax(), $decimals, '.', '' );
 					$borgun_args[ 'itemamount_' . $item_loop ]      = number_format( $order->get_total_tax(), $decimals, '.', '' );
@@ -574,7 +585,7 @@ class WC_Gateway_Borgun extends WC_Payment_Gateway {
 					}
 
 					$total_discount = $this->round($total_discount, $order);
-					$borgun_args[ 'itemdescription_' . $item_loop ] = __('Discount', 'borgun_woocommerce' );
+					$borgun_args[ 'itemdescription_' . $item_loop ] = __('Discount', 'payment-gateway-via-borgun-for-woocommerce' );
 					$borgun_args[ 'itemcount_' . $item_loop ]       = 1;
 					$borgun_args[ 'itemunitamount_' . $item_loop ]  = - number_format( $total_discount, $decimals, '.', '' );
 					$borgun_args[ 'itemamount_' . $item_loop ]      = - number_format( $total_discount, $decimals, '.', '' );
@@ -608,8 +619,9 @@ class WC_Gateway_Borgun extends WC_Payment_Gateway {
 
 		if($redirect){
 			$redirecttext = $this->get_translated_string($this->redirecttext, 'redirecttext');
+			// JSON-encoded, so the setting's text is always one JavaScript string.
 			$code = sprintf( '$.blockUI({
-					message: "%s",
+					message: %s,
 					baseZ: 99999,
 					overlayCSS: { background: "#fff", opacity: 0.6 },
 					css: {
@@ -624,14 +636,14 @@ class WC_Gateway_Borgun extends WC_Payment_Gateway {
 					}
 				});
 
-				jQuery("#borgun_payment_form").submit();', $redirecttext );
+				jQuery("#borgun_payment_form").submit();', wp_json_encode( wp_kses_post( $redirecttext ), JSON_HEX_TAG | JSON_HEX_AMP ) );
 			wc_enqueue_js( $code );
 		}
 
-		$cancel_btn_html = ( current_user_can( 'cancel_order', $order_id ) ) ? '<a class="button cancel" href="' . htmlspecialchars_decode($order->get_cancel_order_url()) . '">' . __( 'Cancel order &amp; restore cart', 'borgun_woocommerce' ) . '</a>' : '';
+		$cancel_btn_html = ( current_user_can( 'cancel_order', $order_id ) ) ? '<a class="button cancel" href="' . esc_url( htmlspecialchars_decode($order->get_cancel_order_url()) ) . '">' . esc_html__( 'Cancel order &amp; restore cart', 'payment-gateway-via-borgun-for-woocommerce' ) . '</a>' : '';
 		$html_form = '<form action="' . esc_url( $borgun_adr ) . '" method="post" id="borgun_payment_form">'
 					 . implode( '', $borgun_args_array )
-					 . '<input type="submit" class="button" id="wc_submit_borgun_payment_form" value="' . __( 'Pay via Teya', 'borgun_woocommerce' ) . '" /> ' . $cancel_btn_html . '</form>';
+					 . '<input type="submit" class="button" id="wc_submit_borgun_payment_form" value="' . esc_attr__( 'Pay via Teya', 'payment-gateway-via-borgun-for-woocommerce' ) . '" /> ' . $cancel_btn_html . '</form>';
 
 		return $html_form;
 	}
@@ -660,22 +672,9 @@ class WC_Gateway_Borgun extends WC_Payment_Gateway {
 			exit('Invalid webhook data');
 		}
 
-		// phpcs:ignore WordPress.Security.NonceVerification.Missing
-		$sanitized_data = $this->recursive_sanitize($_POST);
+		$posted = $this->get_posted_data();
 		/* translators: %s: Teya Posted data */
-		self::log( sprintf( __( 'handle_webhook_callback, posted: %s', 'borgun_woocommerce' ), wc_print_r($sanitized_data, true) ) );
-		$posted = [
-			'status' => isset($sanitized_data['status']) ? $sanitized_data['status'] : '',
-			'orderid' => isset($sanitized_data['orderid']) ? $sanitized_data['orderid'] : '',
-			'orderhash' => isset($sanitized_data['orderhash']) ? $sanitized_data['orderhash'] : '',
-			'authorizationcode' => isset($sanitized_data['authorizationcode']) ? $sanitized_data['authorizationcode'] : '',
-			'maskedcardnumber' => isset($sanitized_data['maskedcardnumber']) ? $sanitized_data['maskedcardnumber'] : '',
-			'refundid' => isset($sanitized_data['refundid']) ? $sanitized_data['refundid'] : '',
-			'step'=> isset($sanitized_data['step']) ? $sanitized_data['step'] : '',
-			'reference'=> isset($sanitized_data['reference']) ? $sanitized_data['reference'] : '',
-			'errorcode'=> isset($sanitized_data['errorcode']) ? $sanitized_data['errorcode'] : '',
-			'errordescription'=> isset($sanitized_data['errordescription']) ? $sanitized_data['errordescription'] : ''
-		];
+		self::log( sprintf( __( 'handle_webhook_callback, posted: %s', 'payment-gateway-via-borgun-for-woocommerce' ), wc_print_r($posted, true) ) );
 
 		$order = NULL;
 		if ( ! empty( $posted['orderid'] ) ) {
@@ -704,8 +703,7 @@ class WC_Gateway_Borgun extends WC_Payment_Gateway {
 			exit('Order payment method doesn\'t match');
 		}
 
-		$hash = $this->check_order_hash( $order );
-		if ( $hash != $posted['orderhash'] ) {
+		if ( ! $this->is_valid_order_hash( $order, $posted['orderhash'] ) ) {
 			status_header(400);
 			exit('Order hash doesn\'t match');
 		}
@@ -751,30 +749,19 @@ class WC_Gateway_Borgun extends WC_Payment_Gateway {
 
 		if($order->is_paid()) return;
 
-		// phpcs:ignore WordPress.Security.NonceVerification.Missing
-		$sanitized_data = $this->recursive_sanitize($_POST);
+		$posted = $this->get_posted_data();
 		/* translators: %s: Teya Posted data */
-		self::log( sprintf( __( 'thank_you_check_borgun_response, posted: %s', 'borgun_woocommerce' ), wc_print_r($sanitized_data, true) ) );
-		$posted = [
-			'status' => isset($sanitized_data['status']) ? $sanitized_data['status'] : '',
-			'orderid' => isset($sanitized_data['orderid']) ? $sanitized_data['orderid'] : '',
-			'orderhash' => isset($sanitized_data['orderhash']) ? $sanitized_data['orderhash'] : '',
-			'authorizationcode' => isset($sanitized_data['authorizationcode']) ? $sanitized_data['authorizationcode'] : '',
-			'maskedcardnumber' => isset($sanitized_data['maskedcardnumber']) ? $sanitized_data['maskedcardnumber'] : '',
-			'refundid' => isset($sanitized_data['refundid']) ? $sanitized_data['refundid'] : '',
-			'step'=> isset($sanitized_data['step']) ? $sanitized_data['step'] : '',
-			'reference'=> isset($sanitized_data['reference']) ? $sanitized_data['reference'] : '',
-			'errorcode'=> isset($sanitized_data['errorcode']) ? $sanitized_data['errorcode'] : '',
-			'errordescription'=> isset($sanitized_data['errordescription']) ? $sanitized_data['errordescription'] : ''
-		];
-
+		self::log( sprintf( __( 'thank_you_check_borgun_response, posted: %s', 'payment-gateway-via-borgun-for-woocommerce' ), wc_print_r($posted, true) ) );
 
 		$posted_order_id = ( !empty($posted['orderid']) ) ? (int) str_replace( 'WC-', '', $posted['orderid'] ) : '';
 		if ( $posted_order_id != $order->get_id() ) return;
 
-		$hash = $this->check_order_hash( $order );
-		if ( $hash != $posted['orderhash'] ) {
-			$order->add_order_note( __( 'Order hash doesn\'t match', 'borgun_woocommerce' ) );
+		if ( ! $this->is_valid_order_hash( $order, $posted['orderhash'] ) ) {
+			// This runs before WooCommerce checks the order key, so only write to the order
+			// when the visitor holds the key. The return URL given to Teya carries it.
+			if ( $this->request_has_order_key( $order ) ) {
+				$order->add_order_note( __( 'Order hash doesn\'t match', 'payment-gateway-via-borgun-for-woocommerce' ) );
+			}
 			return;
 		}
 
@@ -793,14 +780,14 @@ class WC_Gateway_Borgun extends WC_Payment_Gateway {
 	protected function payment_status_completed( $order, $posted ) {
 		global $woocommerce;
 		/* translators: %s: Teya Posted data */
-		self::log( sprintf( __( 'payment_status_completed: %s', 'borgun_woocommerce' ), wc_print_r($posted, true) ) );
+		self::log( sprintf( __( 'payment_status_completed: %s', 'payment-gateway-via-borgun-for-woocommerce' ), wc_print_r($posted, true) ) );
 		$order_metas = array(
 			'authorizationcode'=> $posted['authorizationcode'],
 			'maskedcardnumber'=> $posted['maskedcardnumber'],
 			'refundid'=> $posted['refundid']
 		);
 		$this->save_order_metas( $order, $order_metas );
-		$message = __( 'Teya payment completed', 'borgun_woocommerce' );
+		$message = __( 'Teya payment completed', 'payment-gateway-via-borgun-for-woocommerce' );
 		$order->add_order_note($message);
 		$order->payment_complete($posted['authorizationcode']);
 		$woocommerce->cart->empty_cart();
@@ -933,23 +920,34 @@ class WC_Gateway_Borgun extends WC_Payment_Gateway {
 
 		if($order->is_paid()) return;
 
+		// Only act for someone who holds the order key. The error and cancel URLs given to
+		// Teya carry it, and WooCommerce fires before_woocommerce_pay before its own check.
+		if ( ! $this->request_has_order_key( $order ) ) return;
+
 		$borgun_settings = get_option('woocommerce_borgun_settings');
 
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		if (isset($_REQUEST['status'])) {
 			// phpcs:ignore WordPress.Security.NonceVerification.Recommended
 			if($_REQUEST['status'] === 'ERROR'){
+				// The return URL is not signed, so none of its text is stored on the order.
+				// The error code is reduced to letters, digits, "-" and "_", 20 at most.
 				// phpcs:ignore WordPress.Security.NonceVerification.Recommended
-				$errorcode = ( isset($_REQUEST['errorcode']) && !empty( $_REQUEST['errorcode'] ) ) ? sanitize_text_field( wp_unslash($_REQUEST['errorcode']) ) : '';
-				// phpcs:ignore WordPress.Security.NonceVerification.Recommended
-				$error = ( isset($_REQUEST['errordescription']) && !empty( $_REQUEST['errordescription'] ) ) ? sanitize_text_field( wp_unslash($_REQUEST['errordescription']) ) : __('Payment error','borgun_woocommerce');
-				if(!empty($errorcode))
-					$error .= '(errorcode:' . $errorcode . ')';
+				$errorcode = ( isset($_REQUEST['errorcode']) && is_string($_REQUEST['errorcode']) ) ? substr( preg_replace( '/[^A-Za-z0-9_-]/', '', sanitize_text_field( wp_unslash($_REQUEST['errorcode']) ) ), 0, 20 ) : '';
 
-				$order->add_order_note( $error );
-				wc_add_notice( $error, 'error' );
+				// The order note is fixed text plus the cleaned code.
+				$note = ( '' !== $errorcode )
+					/* translators: %s: error code Teya returned (letters, digits, - and _ only) */
+					? sprintf( __( 'Teya payment was not completed (error code %s). The customer was returned to the payment page.', 'payment-gateway-via-borgun-for-woocommerce' ), $errorcode )
+					: __( 'Teya payment was not completed. The customer was returned to the payment page.', 'payment-gateway-via-borgun-for-woocommerce' );
+				$order->add_order_note( $note );
+
+				// The customer sees Teya's description, shortened and escaped so it shows as
+				// plain text. Only the order-key holder reaches this line, and it is shown to them.
+				// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+				$error = ( isset($_REQUEST['errordescription']) && is_string($_REQUEST['errordescription']) && '' !== $_REQUEST['errordescription'] ) ? sanitize_text_field( wp_unslash($_REQUEST['errordescription']) ) : __('Payment error','payment-gateway-via-borgun-for-woocommerce');
+				wc_add_notice( esc_html( mb_substr( $error, 0, 255 ) ), 'error' );
 				if( !empty($borgun_settings) && !empty( $borgun_settings['errorurl'] ) ){
-					$redirect = $borgun_settings['errorurl'];
 					$redirect = $borgun_settings['errorurl'];
 					wp_safe_redirect($redirect);
 					exit;
@@ -958,7 +956,7 @@ class WC_Gateway_Borgun extends WC_Payment_Gateway {
 			// phpcs:ignore WordPress.Security.NonceVerification.Recommended
 			elseif($_REQUEST['status'] === 'CANCEL'){
 				if(current_user_can( 'cancel_order', $order->get_id() )){
-					$message = __('Payment canceled by the customer','borgun_woocommerce');
+					$message = __('Payment canceled by the customer','payment-gateway-via-borgun-for-woocommerce');
 					$order->add_order_note($message);
 					$redirect = htmlspecialchars_decode($order->get_cancel_order_url());
 					wp_safe_redirect( $redirect );
@@ -999,7 +997,7 @@ class WC_Gateway_Borgun extends WC_Payment_Gateway {
 			$order = new WC_Order( $order_id );
 		}
 		if ( ! $this->can_refund_order( $order ) ) {
-			return new WP_Error( 'error', __( 'Refund failed.', 'borgun_woocommerce' ) );
+			return new WP_Error( 'error', __( 'Refund failed.', 'payment-gateway-via-borgun-for-woocommerce' ) );
 		}
 
 		$refundid = $order->get_meta('_' . $this->id . '_refundid');
@@ -1025,17 +1023,17 @@ class WC_Gateway_Borgun extends WC_Payment_Gateway {
 				'redirection' => 5,
 				'httpversion' => '1.0',
 				'headers'     => array(),
-				'body'        => $data,
-				'sslverify'   => false
+				'body'        => $data
 			)
 		);
 
-		if ( empty( $response['body'] ) ) {
-			$message = __( 'Empty Response', 'borgun_woocommerce');
-			$order->add_order_note( $message );
+		// Check for a connection error first: a WP_Error cannot be read as an array.
+		if ( is_wp_error( $response ) ) {
+			$message = $this->plain_text( $response->get_error_message() );
+			$order->add_order_note( esc_html( $message ) );
 			return new WP_Error( 'error', $message );
-		} elseif ( is_wp_error( $response ) ) {
-			$message = $response->get_error_message();
+		} elseif ( empty( $response['body'] ) ) {
+			$message = __( 'Empty Response', 'payment-gateway-via-borgun-for-woocommerce');
 			$order->add_order_note( $message );
 			return new WP_Error( 'error', $message );
 		}
@@ -1045,15 +1043,18 @@ class WC_Gateway_Borgun extends WC_Payment_Gateway {
 			parse_str($body, $result);
 			if( isset($result['action_code']) && $result['action_code'] == '000' && isset($result['ret']) && $result['ret'] == true ) {
 				/* translators: 1: Refund amount 2: Order currency */
-				$message = sprintf( __('Refunded %1$s %2$s via Teya', 'borgun_woocommerce' ), $amount, $order->get_currency() );
+				$message = sprintf( __('Refunded %1$s %2$s via Teya', 'payment-gateway-via-borgun-for-woocommerce' ), $amount, $order->get_currency() );
 				$order->add_order_note( $message );
 				return true;
 			}
 			else {
+				// The message comes from outside the store, and order notes are shown as HTML.
+				$error = ( isset($result['message']) && is_string($result['message']) ) ? $this->plain_text( $result['message'] ) : '';
+				if ( '' === $error ) $error = __( 'Refund failed.', 'payment-gateway-via-borgun-for-woocommerce' );
 				/* translators: 1: Refund reason 2: Refund amount 3: Order currency */
-				$message = sprintf( __('Teya error: %1$s, Amount: %2$s %3$s', 'borgun_woocommerce' ), $result['message'], $amount, $order->get_currency() );
+				$message = sprintf( __('Teya error: %1$s, Amount: %2$s %3$s', 'payment-gateway-via-borgun-for-woocommerce' ), esc_html( $error ), $amount, $order->get_currency() );
 				$order->add_order_note( $message );
-				return new WP_Error( 'error', $result['message'] );
+				return new WP_Error( 'error', $error );
 			}
 		}
 
@@ -1091,21 +1092,67 @@ class WC_Gateway_Borgun extends WC_Payment_Gateway {
 	}
 
 	/**
-	 * Sanitize values
+	 * Read the fields Teya posts back, each as a plain string.
+	 *
+	 * Missing fields and arrays become '', so callers can compare the values safely.
+	 *
+	 * @return array
 	 */
-	private function recursive_sanitize( $data ) {
-		if ( is_array( $data ) || is_object( $data ) ) {
-			foreach ( $data as $key => &$value ) {
-				$key = sanitize_key( $key );
-				$value = $this->recursive_sanitize( $value );
-			}
-			return $data;
-		} else {
-			if(is_string($data)){
-				return sanitize_text_field( $data );
-			}else{
-				return (float)$data;
-			}
+	private function get_posted_data() {
+		$fields = array( 'status', 'orderid', 'orderhash', 'authorizationcode', 'maskedcardnumber', 'refundid', 'step', 'reference', 'errorcode', 'errordescription' );
+		$posted = array();
+		foreach ( $fields as $field ) {
+			// Teya cannot send a WordPress nonce; is_valid_order_hash() is what authenticates the post.
+			// phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- plain_text() sanitizes.
+			$posted[ $field ] = ( isset( $_POST[ $field ] ) && is_string( $_POST[ $field ] ) ) ? $this->plain_text( wp_unslash( $_POST[ $field ] ) ) : '';
 		}
+		return $posted;
+	}
+
+	/**
+	 * Reduce text from outside the store to plain text.
+	 *
+	 * sanitize_text_field() leaves some angle brackets in place, so they are removed here.
+	 * Still escape the result where it is shown as HTML.
+	 *
+	 * @param string $text Text from a request or a gateway response.
+	 * @return string
+	 */
+	private function plain_text( $text ) {
+		return trim( str_replace( array( '<', '>' ), '', sanitize_text_field( $text ) ) );
+	}
+
+	/**
+	 * Whether the current request carries this order's key (?key=...).
+	 *
+	 * @param WC_Order $order Order.
+	 * @return bool
+	 */
+	private function request_has_order_key( $order ) {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- the order key is the check.
+		$key = ( isset( $_GET['key'] ) && is_string( $_GET['key'] ) ) ? sanitize_text_field( wp_unslash( $_GET['key'] ) ) : '';
+		return '' !== $key && hash_equals( (string) $order->get_order_key(), $key );
+	}
+
+	/**
+	 * Whether a payment confirmation is signed with this store's secret key.
+	 *
+	 * @param WC_Order $order Order.
+	 * @param string   $hash  The orderhash that came with the confirmation.
+	 * @return bool
+	 */
+	private function is_valid_order_hash( $order, $hash ) {
+		// A signature proves nothing when the key is empty, or when a live store still has
+		// the public test key this plugin fills in by default.
+		$secret = trim( (string) $this->secretkey );
+		if ( '' === $secret || ( 'yes' !== $this->testmode && self::PUBLIC_TEST_KEY === $secret ) ) {
+			self::log( 'Payment confirmation refused: set the Secret Key supplied by Teya in the gateway settings.', 'error' );
+			return false;
+		}
+		return hash_equals( (string) $this->check_order_hash( $order ), $hash );
 	}
 }
+
+// Old class name, for code written against 1.3.41 and earlier (new WC_Gateway_Borgun,
+// instanceof WC_Gateway_Borgun, class_exists checks).
+class_alias( 'Borgun_Woocommerce_Gateway', 'WC_Gateway_Borgun' );

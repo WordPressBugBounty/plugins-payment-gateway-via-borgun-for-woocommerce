@@ -10,7 +10,7 @@ defined( 'ABSPATH' ) || exit;
  * @package 
  * @since
  */
-final class PaymentMethodBorgunRegistration extends AbstractPaymentMethodType {
+final class Borgun_Woocommerce_Blocks_Registration extends AbstractPaymentMethodType {
 	/**
 	 * Payment method name defined by payment methods extending this class.
 	 *
@@ -39,7 +39,10 @@ final class PaymentMethodBorgunRegistration extends AbstractPaymentMethodType {
 	public function register_scripts(){
 		$script_path       = 'blocks/build/view.js';
 		$script_url        =  plugin_dir_url( __DIR__ ) . $script_path;
-		$script_asset_path = plugin_dir_url( __DIR__ )  . 'blocks/build/view.asset.php';
+		// A filesystem path: file_exists() and require on the URL found nothing, so the
+		// script was registered without its wc-blocks-registry and wc-settings dependencies
+		// and with the plugin version instead of the build's hash.
+		$script_asset_path = plugin_dir_path( __DIR__ ) . 'blocks/build/view.asset.php';
 		$script_asset      = file_exists( $script_asset_path )
 			? require $script_asset_path
 			: array(
@@ -61,7 +64,7 @@ final class PaymentMethodBorgunRegistration extends AbstractPaymentMethodType {
 
 		wp_set_script_translations(
 			'borgun-script-frontend',
-			'borgun_woocommerce',
+			'payment-gateway-via-borgun-for-woocommerce',
 			dirname(dirname( __FILE__ )) . '/languages'
 		);
 		return true;

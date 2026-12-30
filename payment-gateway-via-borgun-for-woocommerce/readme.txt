@@ -1,11 +1,12 @@
 === Payment gateway via Teya SecurePay for WooCommerce ===
 Contributors: tacticais
 Tags: credit card, gateway, saltPay, teya, woocommerce
-Requires at least: 4.4
-Tested up to: 6.9
-WC tested up to: 10.4.3
+Requires at least: 5.0
+Tested up to: 7.2
+Requires PHP: 7.0
+WC tested up to: 11.4
 WC requires at least: 3.2.3
-Stable tag: 1.3.41
+Stable tag: 1.3.44
 License: GPLv3
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -32,6 +33,10 @@ Once you have installed WooCommerce on your Wordpress setup, follow these simple
 
 Yes, the plugin supports test mode.
 
+= How do I report a security issue? =
+
+Email wp@tactica.is with the plugin version and the steps to reproduce. Please do not post security issues in the support forum.
+
 == Screenshots ==
 
 1. The settings panel for the Teya gateway
@@ -39,6 +44,9 @@ Yes, the plugin supports test mode.
 3. Payment screen
 
 == Changelog ==
+
+= 1.3.44 =
+* Security fixes. Please update.
 
 = 1.3.41 =
 * Fix issue with Teya payments confirmations data processing
